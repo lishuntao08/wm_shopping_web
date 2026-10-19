@@ -1,4 +1,6 @@
 @echo off
+chcp 65001 >nul
+title LUMORA dev env
 REM ============================================================
 REM  LUMORA 商城 - 一键启动开发环境 (Windows)
 REM  前置：MySQL 已启动，且已执行过 product-api/product.sql 与 seed.sql 建库灌种
@@ -20,4 +22,5 @@ start "product-api" cmd /k "cd /d %~dp0product-api && go run ."
 start "web" cmd /k "cd /d %~dp0web && npm run dev"
 
 echo 已在三个新窗口启动服务，请等待 Go 编译与 Vite 启动完成。
+echo 关闭方法: 直接关闭三个服务窗口即可。
 pause

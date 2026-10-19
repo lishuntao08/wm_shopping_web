@@ -1,0 +1,135 @@
+syntax = "v1"
+
+type (
+	Category {
+		Id    int64  `json:"id"`
+		Name  string `json:"name"`
+		Slug  string `json:"slug"`
+		Image string `json:"image"`
+		Sort  int64  `json:"sort"`
+	}
+	Product {
+		Id          int64    `json:"id"`
+		CategoryId  int64    `json:"categoryId"`
+		Name        string   `json:"name"`
+		Slug        string   `json:"slug"`
+		Description string   `json:"description"`
+		Price       float64  `json:"price"`
+		Currency    string   `json:"currency"`
+		Image       string   `json:"image"`
+		Gallery     []string `json:"gallery"`
+		Stock       int64    `json:"stock"`
+		Featured    bool     `json:"featured"`
+		CreatedAt   string   `json:"createdAt"`
+	}
+	ListCategoriesResponse {
+		Categories []*Category `json:"categories"`
+	}
+	ListProductsRequest {
+		CategoryId int64  `form:"categoryId,optional"`
+		Keyword    string `form:"keyword,optional"`
+		Sort       string `form:"sort,optional"`
+		Featured   bool   `form:"featured,optional"`
+		Page       int64  `form:"page,optional"`
+	}
+	ListProductsResponse {
+		Total    int64      `json:"total"`
+		Page     int64      `json:"page"`
+		Products []*Product `json:"products"`
+	}
+	GetProductRequest {
+		Id int64 `path:"id"`
+	}
+	HomeResponse {
+		Banner      string      `json:"banner"`
+		Categories  []*Category `json:"categories"`
+		Featured    []*Product  `json:"featured"`
+		NewArrivals []*Product  `json:"newArrivals"`
+	}
+	CreateCategoryRequest {
+		Name  string `json:"name"`
+		Slug  string `json:"slug"`
+		Image string `json:"image,optional"`
+		Sort  int64  `json:"sort,optional"`
+	}
+	UpdateCategoryRequest {
+		Id    int64  `path:"id"`
+		Name  string `json:"name,optional"`
+		Slug  string `json:"slug,optional"`
+		Image string `json:"image,optional"`
+		Sort  int64  `json:"sort,optional"`
+	}
+	DeleteCategoryRequest {
+		Id int64 `path:"id"`
+	}
+	CreateProductRequest {
+		CategoryId  int64    `json:"categoryId"`
+		Name        string   `json:"name"`
+		Slug        string   `json:"slug"`
+		Description string   `json:"description,optional"`
+		Price       float64  `json:"price"`
+		Currency    string   `json:"currency,optional"`
+		Image       string   `json:"image,optional"`
+		Gallery     []string `json:"gallery,optional"`
+		Stock       int64    `json:"stock,optional"`
+		Featured    bool     `json:"featured,optional"`
+	}
+	UpdateProductRequest {
+		Id          int64    `path:"id"`
+		CategoryId  int64    `json:"categoryId,optional"`
+		Name        string   `json:"name,optional"`
+		Slug        string   `json:"slug,optional"`
+		Description string   `json:"description,optional"`
+		Price       float64  `json:"price,optional"`
+		Currency    string   `json:"currency,optional"`
+		Image       string   `json:"image,optional"`
+		Gallery     []string `json:"gallery,optional"`
+		Stock       int64    `json:"stock,optional"`
+		Featured    bool     `json:"featured,optional"`
+	}
+	DeleteProductRequest {
+		Id int64 `path:"id"`
+	}
+)
+
+@server (
+	group: public
+)
+service product-api {
+	@handler listCategories
+	get /api/categories returns (ListCategoriesResponse)
+
+	@handler listProducts
+	get /api/products (ListProductsRequest) returns (ListProductsResponse)
+
+	@handler getProduct
+	get /api/products/:id (GetProductRequest) returns (Product)
+
+	@handler home
+	get /api/home returns (HomeResponse)
+}
+
+@server (
+	middleware: AdminAuth
+	group:      admin
+)
+service product-api {
+	@handler createCategory
+	post /api/admin/categories (CreateCategoryRequest) returns (Category)
+
+	@handler updateCategory
+	put /api/admin/categories/:id (UpdateCategoryRequest) returns (Category)
+
+	@handler deleteCategory
+	delete /api/admin/categories/:id (DeleteCategoryRequest) returns (Category)
+
+	@handler createProduct
+	post /api/admin/products (CreateProductRequest) returns (Product)
+
+	@handler updateProduct
+	put /api/admin/products/:id (UpdateProductRequest) returns (Product)
+
+	@handler deleteProduct
+	delete /api/admin/products/:id (DeleteProductRequest) returns (Product)
+}
+

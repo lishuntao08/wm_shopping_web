@@ -1,0 +1,75 @@
+// Code scaffolded by goctl. Safe to edit.
+// goctl 1.10.2
+
+package admin
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+
+	"example.com/product-api/internal/apperror"
+	"example.com/product-api/internal/converter"
+	"example.com/product-api/internal/model"
+	"example.com/product-api/internal/svc"
+	"example.com/product-api/internal/types"
+
+	"github.com/zeromicro/go-zero/core/logx"
+)
+
+type UpdateProductLogic struct {
+	logx.Logger
+	ctx    context.Context
+	svcCtx *svc.ServiceContext
+}
+
+func NewUpdateProductLogic(ctx context.Context, svcCtx *svc.ServiceContext) *UpdateProductLogic {
+	return &UpdateProductLogic{
+		Logger: logx.WithContext(ctx),
+		ctx:    ctx,
+		svcCtx: svcCtx,
+	}
+}
+
+func (l *UpdateProductLogic) UpdateProduct(req *types.UpdateProductRequest) (resp *types.Product, err error) {
+	p, err := l.svcCtx.ProductModel.FindOne(l.ctx, req.Id)
+	if err != nil {
+		if errors.Is(err, model.ErrNotFound) {
+			return nil, apperror.ErrNotFound
+		}
+		return nil, fmt.Errorf("get product: %w", err)
+	}
+	if req.CategoryId != 0 {
+		p.CategoryId = req.CategoryId
+	}
+	if req.Name != "" {
+		p.Name = req.Name
+	}
+	if req.Slug != "" {
+		p.Slug = req.Slug
+	}
+	if req.Description != "" {
+		p.Description = sql.NullString{String: req.Description, Valid: true}
+	}
+	if req.Price > 0 {
+		p.Price = req.Price
+	}
+	if req.Currency != "" {
+		p.Currency = req.Currency
+	}
+	if req.Image != "" {
+		p.Image = req.Image
+	}
+	if req.Gallery != nil {
+		p.Gallery = sql.NullString{String: converter.GalleryToJSON(req.Gallery), Valid: len(req.Gallery) > 0}
+	}
+	if req.Stock != 0 {
+		p.Stock = req.Stock
+	}
+	p.Featured = converter.BoolToInt(req.Featured)
+	if err := l.svcCtx.ProductModel.Update(l.ctx, p); err != nil {
+		return nil, fmt.Errorf("update product: %w", err)
+	}
+	return converter.ToProductType(p), nil
+}

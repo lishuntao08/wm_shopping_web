@@ -1,0 +1,49 @@
+Name: product-api
+Host: 0.0.0.0
+Port: 8889
+
+# 日志输出到控制台（开发环境便于查看启动与访问日志）
+Log:
+  Mode: console
+
+# 本地开发配置：与 user-api 共用同一个 MySQL 实例
+MySQL:
+  DataSource: root:123456@tcp(127.0.0.1:3306)/shop_db?charset=utf8mb4&parseTime=true
+
+# JWT 必须与 user-api 使用相同的 AccessSecret，才能互认管理端 / 用户端 JWT
+Auth:
+  AccessSecret: local-dev-secret
+  AccessExpire: 86400
+  AdminEmails:
+    - admin@example.com
+
+# 首页 Banner 图片（前端静态资源路径，生产改为 CDN）
+Banner: /uploads/products/hero.png
+
+# 支付：默认 mock（本地演示无需密钥）；上线时改 stripe 并填 StripeKey，或改 paypal 并填 PayPalClientID/PayPalSecret
+Payment:
+  Provider: mock
+  StripeKey: ""
+  StripeWebhook: ""
+  PayPalClientID: ""
+  PayPalSecret: ""
+  PayPalMode: sandbox
+  PayPalWebhookID: ""
+  SuccessURL: http://localhost:5173/checkout/success
+  CancelURL: http://localhost:5173/cart
+
+# 邮件通知：默认关闭（仅写日志）；上线时填 SMTP 后 Enabled=true
+Mail:
+  Enabled: false
+  DialTLS: false
+  Host: ""
+  Port: 587
+  Username: ""
+  Password: ""
+  From: no-reply@lumora.example
+  To: sales@lumora.example
+
+# 后台商品多图上传落盘目录（绝对路径，避免依赖进程工作目录）
+Upload:
+  Dir: C:/myAI/go_pro/web/public/uploads/products
+  BaseURL: /uploads/products

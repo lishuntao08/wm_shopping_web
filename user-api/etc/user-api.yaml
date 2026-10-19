@@ -1,0 +1,32 @@
+Name: user-api
+Host: 0.0.0.0
+Port: 8888
+
+# 日志输出到控制台（开发环境便于查看启动与访问日志）
+Log:
+  Mode: console
+
+# 本地开发配置：把 PASSWORD 换成你的 MySQL root 密码（无密码则写 root:@tcp...）
+MySQL:
+  DataSource: root:123456@tcp(127.0.0.1:3306)/user_db?charset=utf8mb4&parseTime=true
+
+# JWT 签发密钥（本地随便设即可，前端只存 token 不需此值）
+Auth:
+  AccessSecret: local-dev-secret
+  AccessExpire: 86400
+  # 具有管理后台权限的账号邮箱（与 product-api 共用同一 secret 即可互认 JWT）
+  AdminEmails:
+    - admin@example.com
+
+# 允许跨域
+# Cors:
+#   AllowOrigins:
+#     - "*"
+#   AllowHeaders:
+#     - "Content-Type"
+#     - "Authorization"
+#   AllowMethods:
+#     - "GET"
+#     - "POST"
+#     - "PUT"
+#     - "DELETE"

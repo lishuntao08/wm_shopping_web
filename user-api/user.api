@@ -1,0 +1,76 @@
+syntax = "v1"
+
+type (
+	RegisterRequest {
+		Email    string `json:"email,optional" validate:"required,email"`
+		Password string `json:"password,optional" validate:"required,min=6"`
+		Name     string `json:"name,optional" validate:"required"`
+	}
+	LoginRequest {
+		Email    string `json:"email,optional" validate:"required,email"`
+		Password string `json:"password,optional" validate:"required"`
+	}
+	LoginResponse {
+		Token string `json:"token"`
+	}
+	CreateUserRequest {
+		Email    string `json:"email,optional" validate:"required,email"`
+		Password string `json:"password,optional" validate:"required,min=6"`
+		Name     string `json:"name,optional" validate:"required"`
+	}
+	UpdateUserRequest {
+		Id   int64  `path:"id" validate:"min=1"`
+		Name string `json:"name,optional" validate:"required"`
+	}
+	UserResponse {
+		Id    int64  `json:"id"`
+		Email string `json:"email"`
+		Name  string `json:"name"`
+	}
+	ListUserRequest {
+		Page int64 `form:"page,optional" validate:"omitempty,min=1"`
+	}
+	ListUserResponse {
+		Total int64           `json:"total"`
+		Users []*UserResponse `json:"users"`
+	}
+	GetUserRequest {
+		Id int64 `path:"id" validate:"min=1"`
+	}
+	DeleteUserRequest {
+		Id int64 `path:"id" validate:"min=1"`
+	}
+)
+
+@server (
+	group: user
+)
+service user-api {
+	@handler register
+	post /api/users/register (RegisterRequest) returns (UserResponse)
+
+	@handler login
+	post /api/users/login (LoginRequest) returns (LoginResponse)
+}
+
+@server (
+	jwt:   Auth
+	group: user
+)
+service user-api {
+	@handler createUser
+	post /api/users (CreateUserRequest) returns (UserResponse)
+
+	@handler getUser
+	get /api/users/:id (GetUserRequest) returns (UserResponse)
+
+	@handler updateUser
+	put /api/users/:id (UpdateUserRequest) returns (UserResponse)
+
+	@handler deleteUser
+	delete /api/users/:id (DeleteUserRequest) returns (UserResponse)
+
+	@handler listUser
+	get /api/users (ListUserRequest) returns (ListUserResponse)
+}
+

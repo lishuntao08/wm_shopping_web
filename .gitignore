@@ -1,0 +1,30 @@
+# ============ Go 编译产物 ============
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+# go-zero 服务编译出的二进制（按需放开目录名匹配）
+user-api/user-api
+product-api/product-api
+
+# ============ 前端依赖 ============
+web/node_modules/
+**/node_modules/
+
+# ============ 用户上传 / AI 生成的商品图素材（大文件，不入库） ============
+web/public/uploads/
+!web/public/uploads/products/.gitkeep
+
+# ============ 工具数据（含项目记忆，不入庴；可能含敏感引用） ============
+.workbuddy/
+
+# ============ 操作系统 / 编辑器 ============
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+
+# ============ 通用备份 / 临时 ============
+*~
+tmp/

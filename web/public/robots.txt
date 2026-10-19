@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+
+# 仅公开页面可被收录，账户/后台等需登录或管理页禁止抓取
+Disallow: /admin
+Disallow: /account
+Disallow: /cart
+Disallow: /checkout
+Disallow: /orders
+Disallow: /quote
+
+# 上线时把域名替换为真实域名
+Sitemap: https://www.lumora.example/sitemap.xml

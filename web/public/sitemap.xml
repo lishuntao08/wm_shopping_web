@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  静态示例 sitemap。生产环境建议由后端动态生成（含每个商品/分类 URL）。
+  上线时把域名替换为真实域名。
+-->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://www.lumora.example/</loc>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://www.lumora.example/category/all</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.lumora.example/contact</loc>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://www.lumora.example/privacy</loc>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://www.lumora.example/terms</loc>
+    <priority>0.3</priority>
+  </url>
+</urlset>

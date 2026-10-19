@@ -6,6 +6,7 @@ package public
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"example.com/product-api/internal/converter"
 	"example.com/product-api/internal/svc"
@@ -29,6 +30,10 @@ func NewHomeLogic(ctx context.Context, svcCtx *svc.ServiceContext) *HomeLogic {
 }
 
 func (l *HomeLogic) Home() (resp *types.HomeResponse, err error) {
+	const cacheKey = "home"
+	if hit, _ := l.svcCtx.Cache.GetJSON(l.ctx, cacheKey, &resp); hit {
+		return resp, nil
+	}
 	cats, err := l.svcCtx.CategoryModel.FindAllSorted(l.ctx)
 	if err != nil {
 		return nil, fmt.Errorf("home categories: %w", err)
@@ -59,10 +64,12 @@ func (l *HomeLogic) Home() (resp *types.HomeResponse, err error) {
 		newTypes = append(newTypes, converter.ToProductType(p))
 	}
 
-	return &types.HomeResponse{
+	resp = &types.HomeResponse{
 		Banner:      l.svcCtx.Config.Banner,
 		Categories:  categoryTypes,
 		Featured:    featuredTypes,
 		NewArrivals: newTypes,
-	}, nil
+	}
+	l.svcCtx.Cache.SetJSON(l.ctx, cacheKey, resp, 2*time.Minute)
+	return resp, nil
 }

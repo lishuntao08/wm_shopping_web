@@ -42,5 +42,8 @@ func (l *DeleteCategoryLogic) DeleteCategory(req *types.DeleteCategoryRequest) (
 	if err := l.svcCtx.CategoryModel.Delete(l.ctx, req.Id); err != nil {
 		return nil, fmt.Errorf("delete category: %w", err)
 	}
+	// 分类变更影响分类列表、首页与商品列表缓存
+	l.svcCtx.Cache.DelPattern(l.ctx, "products:*")
+	l.svcCtx.Cache.Del(l.ctx, "categories", "home")
 	return converter.ToCategoryType(c), nil
 }

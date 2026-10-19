@@ -47,3 +47,10 @@ Mail:
 Upload:
   Dir: C:/myAI/go_pro/web/public/uploads/products
   BaseURL: /uploads/products
+
+# Redis 缓存旁路：公共只读接口（首页/分类/商品列表/商品详情）走缓存。
+# 未启动 Redis 时自动降级到 DB 查询，服务不受影响。
+# 本机安装 redis-server 后，默认 127.0.0.1:6379 即可；有密码则填 Pass。
+Redis:
+  Host: 127.0.0.1:6379
+  Pass: ""

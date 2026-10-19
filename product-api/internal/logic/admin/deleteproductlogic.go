@@ -42,5 +42,8 @@ func (l *DeleteProductLogic) DeleteProduct(req *types.DeleteProductRequest) (res
 	if err := l.svcCtx.ProductModel.Delete(l.ctx, req.Id); err != nil {
 		return nil, fmt.Errorf("delete product: %w", err)
 	}
+	// 写后失效公共只读缓存（列表/首页/单品）
+	l.svcCtx.Cache.DelPattern(l.ctx, "products:*")
+	l.svcCtx.Cache.Del(l.ctx, "home", fmt.Sprintf("product:%d", req.Id))
 	return converter.ToProductType(p), nil
 }

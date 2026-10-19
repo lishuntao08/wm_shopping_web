@@ -54,5 +54,8 @@ func (l *UpdateCategoryLogic) UpdateCategory(req *types.UpdateCategoryRequest) (
 	if err := l.svcCtx.CategoryModel.Update(l.ctx, c); err != nil {
 		return nil, fmt.Errorf("update category: %w", err)
 	}
+	// 分类变更影响分类列表、首页与商品列表缓存
+	l.svcCtx.Cache.DelPattern(l.ctx, "products:*")
+	l.svcCtx.Cache.Del(l.ctx, "categories", "home")
 	return converter.ToCategoryType(c), nil
 }

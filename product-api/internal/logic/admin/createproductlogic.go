@@ -69,5 +69,8 @@ func (l *CreateProductLogic) CreateProduct(req *types.CreateProductRequest) (res
 	if err != nil {
 		return nil, fmt.Errorf("get product: %w", err)
 	}
+	// 写后失效公共只读缓存（列表/首页/单品）
+	l.svcCtx.Cache.DelPattern(l.ctx, "products:*")
+	l.svcCtx.Cache.Del(l.ctx, "home", fmt.Sprintf("product:%d", id))
 	return converter.ToProductType(p), nil
 }

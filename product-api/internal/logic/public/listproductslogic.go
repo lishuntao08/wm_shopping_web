@@ -6,6 +6,7 @@ package public
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"example.com/product-api/internal/converter"
 	"example.com/product-api/internal/svc"
@@ -33,6 +34,13 @@ func (l *ListProductsLogic) ListProducts(req *types.ListProductsRequest) (resp *
 	if page < 1 {
 		page = 1
 	}
+
+	// 缓存旁路：key 由全部查询参数确定；命中直接返回，绕开 DB
+	cacheKey := fmt.Sprintf("products|p%d|c%d|k%s|s%s|f%v", page, req.CategoryId, req.Keyword, req.Sort, req.Featured)
+	if hit, _ := l.svcCtx.Cache.GetJSON(l.ctx, cacheKey, &resp); hit {
+		return resp, nil
+	}
+
 	const pageSize = 12
 	offset := (page - 1) * pageSize
 
@@ -51,5 +59,8 @@ func (l *ListProductsLogic) ListProducts(req *types.ListProductsRequest) (resp *
 	for _, p := range list {
 		products = append(products, converter.ToProductType(p))
 	}
-	return &types.ListProductsResponse{Total: total, Page: page, Products: products}, nil
+	resp = &types.ListProductsResponse{Total: total, Page: page, Products: products}
+	// 列表缓存 TTL 较短（60s），写操作后也会批量失效，保证最终一致
+	l.svcCtx.Cache.SetJSON(l.ctx, cacheKey, resp, time.Minute)
+	return resp, nil
 }

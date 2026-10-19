@@ -6,6 +6,7 @@ package public
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"example.com/product-api/internal/converter"
 	"example.com/product-api/internal/svc"
@@ -29,6 +30,10 @@ func NewListCategoriesLogic(ctx context.Context, svcCtx *svc.ServiceContext) *Li
 }
 
 func (l *ListCategoriesLogic) ListCategories() (resp *types.ListCategoriesResponse, err error) {
+	const cacheKey = "categories"
+	if hit, _ := l.svcCtx.Cache.GetJSON(l.ctx, cacheKey, &resp); hit {
+		return resp, nil
+	}
 	list, err := l.svcCtx.CategoryModel.FindAllSorted(l.ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list categories: %w", err)
@@ -37,5 +42,7 @@ func (l *ListCategoriesLogic) ListCategories() (resp *types.ListCategoriesRespon
 	for _, c := range list {
 		cats = append(cats, converter.ToCategoryType(c))
 	}
-	return &types.ListCategoriesResponse{Categories: cats}, nil
+	resp = &types.ListCategoriesResponse{Categories: cats}
+	l.svcCtx.Cache.SetJSON(l.ctx, cacheKey, resp, 5*time.Minute)
+	return resp, nil
 }

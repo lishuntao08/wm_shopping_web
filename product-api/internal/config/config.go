@@ -45,4 +45,10 @@ type Config struct {
 		Dir     string `json:",default=./web/public/uploads/products"`
 		BaseURL string `json:",default=/uploads/products"`
 	}
+
+	// 缓存（公共只读接口缓存旁路）：Redis 地址；未启动 Redis 时自动降级到 DB
+	Redis struct {
+		Host string `json:",default=127.0.0.1:6379"`
+		Pass string `json:",default="`
+	}
 }

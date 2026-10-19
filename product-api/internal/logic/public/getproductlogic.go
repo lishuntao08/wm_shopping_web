@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"example.com/product-api/internal/apperror"
 	"example.com/product-api/internal/converter"
@@ -32,6 +33,10 @@ func NewGetProductLogic(ctx context.Context, svcCtx *svc.ServiceContext) *GetPro
 }
 
 func (l *GetProductLogic) GetProduct(req *types.GetProductRequest) (resp *types.Product, err error) {
+	cacheKey := fmt.Sprintf("product:%d", req.Id)
+	if hit, _ := l.svcCtx.Cache.GetJSON(l.ctx, cacheKey, &resp); hit {
+		return resp, nil
+	}
 	p, err := l.svcCtx.ProductModel.FindOne(l.ctx, req.Id)
 	if err != nil {
 		if errors.Is(err, model.ErrNotFound) {
@@ -39,5 +44,7 @@ func (l *GetProductLogic) GetProduct(req *types.GetProductRequest) (resp *types.
 		}
 		return nil, fmt.Errorf("get product: %w", err)
 	}
-	return converter.ToProductType(p), nil
+	resp = converter.ToProductType(p)
+	l.svcCtx.Cache.SetJSON(l.ctx, cacheKey, resp, 5*time.Minute)
+	return resp, nil
 }

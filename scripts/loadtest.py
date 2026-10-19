@@ -1,10 +1,16 @@
-import sys, time, threading, json
+import sys, time, threading, json, urllib.parse, http.client
 from concurrent.futures import ThreadPoolExecutor
-import urllib.request
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8889/api/products"
 CONC = int(sys.argv[2]) if len(sys.argv) > 2 else 50
 DUR = float(sys.argv[3]) if len(sys.argv) > 3 else 10
+
+parsed = urllib.parse.urlparse(URL)
+host = parsed.hostname
+port = parsed.port or (443 if parsed.scheme == "https" else 80)
+path = parsed.path or "/"
+if parsed.query:
+    path += "?" + parsed.query
 
 lock = threading.Lock()
 lat = []
@@ -13,17 +19,34 @@ stop = False
 start = time.time()
 
 
+def make_conn():
+    # 显式 keep-alive：复用同一 TCP 连接，避免 localhost 端口耗尽
+    return http.client.HTTPConnection(host, port, timeout=10)
+
+
 def worker():
     global errors
+    conn = make_conn()
     while not stop:
         t0 = time.perf_counter()
         try:
-            req = urllib.request.Request(URL, headers={"User-Agent": "loadtest"})
-            with urllib.request.urlopen(req, timeout=10) as r:
-                r.read()
+            conn.request("GET", path, headers={"User-Agent": "loadtest", "Connection": "keep-alive"})
+            resp = conn.getresponse()
+            resp.read()
+            if resp.status != 200:
+                with lock:
+                    errors += 1
+                if resp.status >= 500:
+                    conn.close()
+                    conn = make_conn()
         except Exception:
             with lock:
                 errors += 1
+            try:
+                conn.close()
+            except Exception:
+                pass
+            conn = make_conn()
             continue
         t1 = time.perf_counter()
         with lock:

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../stores/auth'
@@ -20,9 +20,32 @@ function onSearch() {
   const q = keyword.value.trim()
   if (q) router.push({ name: 'search', query: { q } })
 }
-function switchLang(l: string) {
-  locale.setLocale(l)
+// 语言切换：折叠下拉菜单（默认只显示当前语言，点击展开 EN/中文/DE/ES）
+const langOpen = ref(false)
+const langBtn = ref<HTMLElement | null>(null)
+const langs = [
+  { code: 'en', label: 'English' },
+  { code: 'zh', label: '中文' },
+  { code: 'de', label: 'Deutsch' },
+  { code: 'es', label: 'Español' },
+]
+const currentLangLabel = computed(
+  () => langs.find((l) => l.code === locale.current)?.label || 'English',
+)
+function toggleLang() {
+  langOpen.value = !langOpen.value
 }
+function pickLang(code: string) {
+  locale.setLocale(code)
+  langOpen.value = false
+}
+function onClickOutside(e: MouseEvent) {
+  if (langBtn.value && !langBtn.value.contains(e.target as Node)) {
+    langOpen.value = false
+  }
+}
+onMounted(() => document.addEventListener('click', onClickOutside))
+onUnmounted(() => document.removeEventListener('click', onClickOutside))
 function logout() {
   auth.logout()
 }
@@ -46,11 +69,21 @@ watch(
       </form>
 
       <nav class="actions">
-        <div class="lang">
-          <button :class="{ on: locale.current === 'en' }" @click="switchLang('en')">EN</button>
-          <button :class="{ on: locale.current === 'zh' }" @click="switchLang('zh')">中文</button>
-          <button :class="{ on: locale.current === 'de' }" @click="switchLang('de')">DE</button>
-          <button :class="{ on: locale.current === 'es' }" @click="switchLang('es')">ES</button>
+        <div class="lang" ref="langBtn">
+          <button class="lang-toggle" @click="toggleLang">
+            <span>{{ currentLangLabel }}</span>
+            <span class="caret" :class="{ open: langOpen }">▾</span>
+          </button>
+          <div class="lang-menu" v-show="langOpen">
+            <button
+              v-for="l in langs"
+              :key="l.code"
+              :class="{ on: locale.current === l.code }"
+              @click="pickLang(l.code)"
+            >
+              {{ l.label }}
+            </button>
+          </div>
         </div>
 
         <RouterLink class="icon" to="/quote">
@@ -133,20 +166,56 @@ watch(
   white-space: nowrap;
 }
 .lang {
-  display: flex;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  overflow: hidden;
+  position: relative;
 }
-.lang button {
-  border: none;
+.lang-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #d1d5db;
   background: #fff;
   padding: 6px 10px;
+  border-radius: 8px;
   cursor: pointer;
-  font-size: 12px;
-  color: #6b7280;
+  font-size: 13px;
+  color: #374151;
 }
-.lang button.on {
+.caret {
+  font-size: 10px;
+  transition: transform 0.2s ease;
+}
+.caret.open {
+  transform: rotate(180deg);
+}
+.lang-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 124px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 60;
+}
+.lang-menu button {
+  border: none;
+  background: #fff;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  color: #374151;
+}
+.lang-menu button:hover {
+  background: #f3f4f6;
+}
+.lang-menu button.on {
   background: #111827;
   color: #fff;
 }

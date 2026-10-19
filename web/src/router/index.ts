@@ -2,6 +2,10 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 const router = createRouter({
   history: createWebHistory(),
+  // 任何路由切换都滚动回顶部（二级页面打开时不再停留在上一页位置）
+  scrollBehavior() {
+    return { top: 0 }
+  },
   routes: [
     { path: '/login', name: 'login', component: () => import('../views/LoginView.vue') },
     { path: '/register', name: 'register', component: () => import('../views/RegisterView.vue') },

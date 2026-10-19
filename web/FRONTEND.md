@@ -2,6 +2,33 @@
 
 本文件是 `go_pro` 前端子项目的开发约定。AI 或协作者参与前端开发时，必须先遵循本规范，避免跑偏。
 
+## 0. 本地运行（快速开始）
+
+**完整流程**（三层都要起，缺一不可）：
+
+| 层 | 启动方式 | 端口 | 说明 |
+|---|---|---|---|
+| MySQL | `C:\servers\mysql\mysql-9.7.1-winx64\bin\mysqld.exe` | 3306 | **必须先起**，否则商品/订单接口 500；非 Windows 服务，每次开机需手动拉起 |
+| user-api | `cd user-api && go run .` | 8888 | 登录 / 注册 / JWT |
+| product-api | `cd product-api && go run .` | 8889 | 商品 / 购物车 / 订单 / 支付 / 后台 |
+| web（本文档） | `cd web && npm install && npm run dev` | 5173 | 首次需 `npm install`，之后只需 `npm run dev` |
+
+打开浏览器访问 **http://localhost:5173**。
+
+**一键方式**（推荐）：在仓库根目录双击 `start-dev.bat`，会自动拉起 user-api / product-api / web 三个服务（MySQL 仍需手动先起）。
+
+**默认管理员账号**：`admin@example.com` / `Admin123`（登录后访问 `/admin` 进入后台）。
+
+**Vite 代理分流**（`vite.config.ts`，开发跨域靠它）：
+- `/api/admin`、`/api/cart`、`/api/orders`、`/api/inquiries`、`/api/contact`、`/api/categories`、`/api/home`、`/api/products` → **product-api (8889)**
+- 其余 `/api` → **user-api (8888)**
+- 新增接口若走新前缀，必须显式加代理条目（列在兜底 `/api` 之前），否则会落到 8888 导致 404
+
+**常见坑**：
+- 页面能开但接口 500 → MySQL 没起。
+- 接口 404 → 新接口前缀没在 `vite.config.ts` 配代理分流。
+- 后端改了代码需重启对应服务才生效（`go run .` 会退出，重跑即可）。
+
 ## 1. 技术栈基线
 
 | 类别 | 选型 | 说明 |

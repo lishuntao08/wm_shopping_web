@@ -1,10 +1,10 @@
 @echo off
-chcp 65001 >nul
 title LUMORA dev env
 REM ============================================================
-REM  LUMORA å•†åŸ - ä¸€é”®å¯åŠ¨å¼€å‘ç¯å¢ƒ (Windows)
-REM  å‰ç½®ï¼šMySQL å·²å¯åŠ¨ï¼Œä¸”å·²æ‰§è¡Œè¿‡ product-api/product.sql ä¸ seed.sql å»ºåº“çŒç§
-REM  ä¾èµ–ï¼šGoã€Node å·²åœ¨ PATHï¼›é¦–æ¬¡éœ€ cd web && npm install
+REM  LUMORA ÉÌ³Ç - Ò»¼üÆô¶¯¿ª·¢»·¾³ (Windows)
+REM  Ç°ÖÃ£ºMySQL ÒÑÆô¶¯£¬ÇÒÒÑÖ´ĞĞ¹ı product-api/product.sql Óë seed.sql ½¨¿â¹àÖÖ
+REM  ÒÀÀµ£ºGo¡¢Node ÒÑÔÚ PATH£»Ê×´ÎĞè cd web && npm install
+REM  ×¢Òâ£º±¾ÎÄ¼ş±ØĞë±£´æÎª ANSI(GBK) ±àÂë + CRLF »»ĞĞ£¬²»Òª¼Ó chcp£¬·ñÔò»áÂÒÂë/½âÎö´íÎ»
 REM ============================================================
 cd /d %~dp0
 
@@ -13,14 +13,14 @@ echo   LUMORA dev env
 echo   user-api    :8888  (go run)
 echo   product-api :8889  (go run)
 echo   web(Vite)   :5173  (npm run dev)
-echo   æ‰“å¼€ http://localhost:5173
-echo   åå°å…¥å£: ç™»å½• admin@example.com / Admin123 åè®¿é—® /admin
+echo   ´ò¿ª http://localhost:5173
+echo   ºóÌ¨Èë¿Ú: ÏÈµÇÂ¼ admin@example.com / Admin123 £¬ÔÙ·ÃÎÊ /admin
 echo ============================================
 
 start "user-api" cmd /k "cd /d %~dp0user-api && go run ."
 start "product-api" cmd /k "cd /d %~dp0product-api && go run ."
 start "web" cmd /k "cd /d %~dp0web && npm run dev"
 
-echo å·²åœ¨ä¸‰ä¸ªæ–°çª—å£å¯åŠ¨æœåŠ¡ï¼Œè¯·ç­‰å¾… Go ç¼–è¯‘ä¸ Vite å¯åŠ¨å®Œæˆã€‚
-echo å…³é—­æ–¹æ³•: ç›´æ¥å…³é—­ä¸‰ä¸ªæœåŠ¡çª—å£å³å¯ã€‚
+echo ÒÑÔÚÈı¸öĞÂ´°¿ÚÆô¶¯·şÎñ£¬ÇëµÈ´ı Go ±àÒëÓë Vite Æô¶¯Íê³É¡£
+echo ¹Ø±Õ·½·¨£ºÖ±½Ó¹Ø±ÕÈı¸ö·şÎñ´°¿Ú¼´¿É¡£
 pause

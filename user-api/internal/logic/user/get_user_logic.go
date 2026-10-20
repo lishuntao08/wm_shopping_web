@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"example.com/user-api/internal/apperror"
 	"example.com/user-api/internal/auth"
@@ -36,6 +37,11 @@ func (l *GetUserLogic) GetUser(req *types.GetUserRequest) (resp *types.UserRespo
 	if _, err := auth.UserID(l.ctx); err != nil {
 		return nil, err
 	}
+	cacheKey := fmt.Sprintf("user:%d", req.Id)
+	var cached types.UserResponse
+	if hit, _ := l.svcCtx.Cache.GetJSON(l.ctx, cacheKey, &cached); hit {
+		return &cached, nil
+	}
 	user, err := l.svcCtx.UserModel.FindOne(l.ctx, req.Id)
 	if errors.Is(err, model.ErrNotFound) {
 		return nil, apperror.ErrNotFound
@@ -43,5 +49,7 @@ func (l *GetUserLogic) GetUser(req *types.GetUserRequest) (resp *types.UserRespo
 	if err != nil {
 		return nil, fmt.Errorf("find user: %w", err)
 	}
-	return &types.UserResponse{Id: user.Id, Email: user.Email, Name: user.Name}, nil
+	resp = &types.UserResponse{Id: user.Id, Email: user.Email, Name: user.Name}
+	l.svcCtx.Cache.SetJSON(l.ctx, cacheKey, resp, 5*time.Minute)
+	return resp, nil
 }

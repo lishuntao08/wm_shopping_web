@@ -54,5 +54,7 @@ func (l *CreateUserLogic) CreateUser(req *types.CreateUserRequest) (resp *types.
 	if err != nil {
 		return nil, fmt.Errorf("last insert id: %w", err)
 	}
+	// 失效用户列表缓存（新增用户后列表会变）
+	l.svcCtx.Cache.DelPattern(l.ctx, "users:list:*")
 	return &types.UserResponse{Id: id, Email: req.Email, Name: req.Name}, nil
 }

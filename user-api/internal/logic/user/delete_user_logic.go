@@ -41,5 +41,8 @@ func (l *DeleteUserLogic) DeleteUser(req *types.DeleteUserRequest) (resp *types.
 	if err := l.svcCtx.UserModel.Delete(l.ctx, req.Id); err != nil {
 		return nil, fmt.Errorf("delete user: %w", err)
 	}
+	// 失效该用户详情与列表缓存
+	l.svcCtx.Cache.DelPattern(l.ctx, "users:list:*")
+	l.svcCtx.Cache.Del(l.ctx, fmt.Sprintf("user:%d", req.Id))
 	return &types.UserResponse{Id: user.Id, Email: user.Email, Name: user.Name}, nil
 }

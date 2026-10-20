@@ -42,5 +42,8 @@ func (l *UpdateUserLogic) UpdateUser(req *types.UpdateUserRequest) (resp *types.
 	if err := l.svcCtx.UserModel.Update(l.ctx, user); err != nil {
 		return nil, fmt.Errorf("update user: %w", err)
 	}
+	// 失效该用户详情与列表缓存
+	l.svcCtx.Cache.DelPattern(l.ctx, "users:list:*")
+	l.svcCtx.Cache.Del(l.ctx, fmt.Sprintf("user:%d", user.Id))
 	return &types.UserResponse{Id: user.Id, Email: user.Email, Name: user.Name}, nil
 }

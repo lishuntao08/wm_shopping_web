@@ -14,6 +14,9 @@
    一度误判「改造后 100 并发反而更差」。根因是客户端瓶颈而非服务端。
 2. **压测脚本缺文档、不可复用**：原脚本是位置参数 + 仅 GET 的临时文件，无法批量压多个
    端点，也无法存档对比。
+3. **单进程 GIL 瓶颈**：即便解决了端口问题，单个 Python 进程受 GIL 限制、且与「被压服务」
+   挤在同一台机器抢 CPU，自身仍有吞吐上限（本地约 5000 RPS）。需用**多进程模式（-P）**
+   才能逼出服务端真实容量，详见第 2.5 节。
 
 为此把压测做成**零依赖、可复用、有文档**的正规工具。
 
@@ -23,12 +26,15 @@
 
 ```
 loadtest.py
-├── main()                  # 命令行解析（argparse），模式分发
-├── run_one()               # 跑单个 case（含可选预热），组装报告
-├── run_scenario()          # 场景模式：遍历 cases，串行 + 冷却
-├── _bench()                # 核心压测一轮（线程池 + keep-alive）
+├── main()                  # 命令行解析（argparse），模式分发；--worker 内部模式
+├── run_one()               # 跑单个 case（含可选预热），组装报告（单进程）
+├── run_case_multi()        # 多进程跑一个 case：spawn P 个 --worker 子进程并聚合
+├── aggregate()             # 合并多进程报告：计数相加 + 延迟样本重排重算分位
+├── run_scenario()          # 场景模式：遍历 cases，串行 + 冷却（自动按 -P 选单/多进程）
+├── _bench()                # 核心压测一轮（线程池 + keep-alive），返回含 lat_samples
 ├── build_target()          # URL 拆解 host/port/path/is_https
 ├── parse_headers()         # "Key: Value" -> dict
+├── strip_samples()         # 剔除原始延迟样本，产出干净报告
 └── print_report_*()        # Markdown 表格输出
 ```
 
@@ -36,7 +42,42 @@ loadtest.py
 
 - **单 URL 模式**：`loadtest.py <url> [选项]`，直接 `_bench` 跑 `rounds` 轮。
 - **场景模式**：`loadtest.py --scenario file.json`，读取 JSON，对每个 case 构造完整
-  URL 后 `run_one`，case 之间按 `cooldown` 冷却，最后汇总打印。
+  URL 后 `run_one`（单进程）或 `run_case_multi`（多进程），case 之间按 `cooldown` 冷却，
+  最后汇总打印。
+
+### 2.5 多进程模式（突破单进程吞吐天花板）
+
+单 Python 进程受 GIL 限制，且与「被压服务」挤在同一台机器抢 CPU，自身就有 RPS 上限。
+`-P/--processes` 多进程模式用于突破它。
+
+**架构**：
+
+- 父进程解析参数后，对每次压测 spawn `P` 个子进程；每个子进程以 `--worker` 内部模式
+  运行（仅跑一轮 `_bench` 并把 JSON 结果打到 stdout 后退出）。
+- 父进程用 `subprocess.Popen` 并发拉起全部 worker，`communicate()` 收集各自 JSON，再经
+  `aggregate()` 合并：计数直接相加；延迟样本合并后重排重算 p 分位；**吞吐 = 总成功数 /
+  父进程实测墙钟**（各 worker 并发执行，墙钟≈单轮时长，而非各进程时长累加）。
+- 有效总并发 = `-c（每进程并发）× -P（进程数）`，表格「并发」列显示 `400 ×4进程` 字样。
+
+**关键实现细节**：
+
+- `--worker` 用 `argparse.SUPPRESS` 隐藏，不出现在 `--help`，属内部契约。
+- worker 以子进程 list 形式传参（`-H`/`-B` 安全传递，不经 shell），规避引号与注入问题。
+- worker 的 stderr 重定向到 `DEVNULL`，仅 stdout 的 JSON 被父进程消费；若某 worker 崩溃，
+  父进程会告警并仍聚合其余结果（数字可能偏低，但不会整体失败）。
+- `lat_samples` 原始延迟样本仅在 worker→父进程传输时携带，最终写 `--json` 前经
+  `strip_samples()` 剔除，保持报告干净。
+
+**受控实验证据**（同机 i7-12700H，Redis 命中模式，列表接口）：
+
+| 有效并发 | `-P` | 吞吐(RPS) | 对比 P=1 |
+|---|---|---|---|
+| 100 | 1 | 5284 | — |
+| 200 | 2 | 8126 | +54% |
+| 400 | 4 | 10109 | +91% |
+
+吞吐随进程数近似线性增长、全程零错误、系统负载峰值仅 76%——证明服务端远未饱和，
+单进程数字是「测量工具的天花板」而非「系统的天花板」。
 
 ---
 
@@ -119,8 +160,9 @@ with ThreadPoolExecutor(max_workers=concurrency) as ex:
 
 ## 7. 已知限制
 
-1. **客户端单机瓶颈**：本工具为单机单进程压测，RPS 上限受限于本机 CPU/网络栈。
-   要更高压力需分布式压测（如 k6 / locust 集群），不在本工具目标内。
+1. **客户端单机瓶颈**：本工具为单机压测，RPS 上限受限于本机 CPU/网络栈。单进程约 5000 RPS；
+   可用 `-P` 多进程提升（见 2.5 节），但仍与被压服务抢同一台机器 CPU。要更高压力或准确
+   容量评估，应使用**独立压测机**或专业工具（wrk / hey / vegeta / k6 集群）。
 2. **线程模型**：依赖 `ThreadPoolExecutor`，GIL 下适合 I/O 密集的 HTTP 压测；
    纯计算密集场景不适用。
 3. **统计精度**：延迟基于 `perf_counter`，p 分位为简单排序取位，非插值估算；
@@ -151,6 +193,7 @@ with ThreadPoolExecutor(max_workers=concurrency) as ex:
 
 ## 9. 扩展方向（待作者确认）
 
+- [x] **多进程模式 `-P`**：已落地（见 2.5 节），突破单进程 GIL 瓶颈。
 - [ ] 支持从环境变量注入 `base_url`，便于 CI 传入不同部署地址。
 - [ ] 增加 `--ramp-up` 渐进加压，观察拐点而非恒定并发。
 - [ ] 报告增加按状态码分桶的延迟分布（目前仅总量 p 分位）。

@@ -10,29 +10,36 @@ loadtest.py — 零依赖 HTTP 并发压测工具（go_pro 项目内）
    临时端口（ephemeral ports）耗尽造成的「connect 失败」假错误
    —— 这是很多裸 urllib 压测脚本的通病，会让压测数字严重失真。
 3. 既能「单 URL」压测，也能读「场景文件」批量压多个端点并自动串行 + 冷却。
-4. 输出直观：控制台 Markdown 表格 + 可选的 JSON 报告文件。
+4. 多进程模式（-P/--processes）：单个 Python 进程受 GIL + 同机抢 CPU 限制，
+   吞吐有天花板；开多个进程并行可突破该客户端瓶颈，逼出服务端真实上限。
+5. 输出直观：控制台 Markdown 表格 + 可选的 JSON 报告文件。
 
 用法
 ----
-单 URL：
+单 URL（单进程，默认）：
     python loadtest.py http://127.0.0.1:8889/api/products -c 100 -d 10
 
-场景（批量多端点）：
-    python loadtest.py --scenario scenarios.example.json
+单 URL（多进程，每进程 200 并发 × 4 进程 = 800 有效并发）：
+    python loadtest.py http://127.0.0.1:8889/api/products -c 200 -P 4 -d 10
+
+场景（批量多端点，亦可加 -P 4）：
+    python loadtest.py --scenario scenarios.example.json -P 4
 
 更多参数见：python loadtest.py --help
 文档：scripts/loadtest/README.md（使用） / DESIGN.md（技术）
 """
 import sys
+import os
 import json
 import time
 import argparse
 import threading
+import subprocess
 import urllib.parse
 import http.client
 from concurrent.futures import ThreadPoolExecutor
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 
 def eprint(*a):
@@ -55,7 +62,7 @@ def build_target(url):
 def _bench(host, port, path, is_https, method, headers, body,
            concurrency, duration, timeout):
     """
-    实际压测一轮。返回统计字典。
+    实际压测一轮。返回统计字典（含 lat_samples 原始延迟样本，供多进程聚合）。
 
     每个 worker 持有一条 keep-alive 长连接，循环发请求直到 stop 置位。
     只有 2xx/3xx 才计入延迟样本（lat）；其余状态码与连接异常都算 error。
@@ -145,7 +152,15 @@ def _bench(host, port, path, is_https, method, headers, body,
             "max": round(mx, 2),
         },
         "status_counts": {str(k): v for k, v in sorted(status_counts.items(), key=str)},
+        "lat_samples": lat,   # 原始样本，仅用于多进程聚合 / 内部传输
     }
+
+
+def strip_samples(report):
+    """去掉原始延迟样本，得到干净的报告（写文件 / 对外展示用）。"""
+    r = dict(report)
+    r.pop("lat_samples", None)
+    return r
 
 
 def run_one(name, url, method, headers, body, concurrency, duration,
@@ -170,11 +185,104 @@ def run_one(name, url, method, headers, body, concurrency, duration,
     }
 
 
+def aggregate(name, url, method, per_proc, processes, reports, wall):
+    """合并多个 worker 子进程的报告：汇总计数 + 合并延迟样本重算分位。"""
+    total = sum(r["total_requests"] for r in reports)
+    ok = sum(r["ok"] for r in reports)
+    errors = sum(r["errors"] for r in reports)
+    status = {}
+    for r in reports:
+        for k, v in r.get("status_counts", {}).items():
+            status[k] = status.get(k, 0) + v
+    lat = []
+    for r in reports:
+        lat.extend(r.get("lat_samples", []))
+    lat.sort()
+    n = len(lat)
+    if n:
+        mean = sum(lat) / n
+        p50 = lat[n // 2]
+        p95 = lat[min(n - 1, int(n * 0.95))]
+        p99 = lat[min(n - 1, int(n * 0.99))]
+        mx, mn = lat[-1], lat[0]
+    else:
+        mean = p50 = p95 = p99 = mx = mn = 0.0
+    rps = ok / wall if wall > 0 else 0.0
+    return {
+        "name": name,
+        "url": url,
+        "method": method,
+        "concurrency": per_proc * processes,   # 有效总并发 = 每进程并发 × 进程数
+        "processes": processes,
+        "total_requests": total,
+        "ok": ok,
+        "errors": errors,
+        "throughput_rps": round(rps, 1),
+        "duration_s": round(wall, 2),
+        "latency_ms": {
+            "min": round(mn, 2),
+            "mean": round(mean, 2),
+            "p50": round(p50, 2),
+            "p95": round(p95, 2),
+            "p99": round(p99, 2),
+            "max": round(mx, 2),
+        },
+        "status_counts": status,
+    }
+
+
+def run_case_multi(name, url, method, headers, body, per_proc, duration,
+                   timeout, processes, quiet):
+    """
+    多进程跑一个 case：父进程 spawn `processes` 个子进程，每个子进程以
+    --worker 模式各跑一轮压测并返回 JSON，父进程聚合。
+    返回聚合后的报告 dict（不含 lat_samples）。
+    """
+    if not quiet:
+        eprint("[压测·多进程] %s ×%d 进程 每进程并发=%d 时长=%ds（有效总并发≈%d）"
+               % (url, processes, per_proc, duration, per_proc * processes))
+    children = []
+    t0 = time.time()
+    for _ in range(processes):
+        cmd = [sys.executable, os.path.abspath(__file__), url,
+               "-X", method, "-c", str(per_proc), "-d", str(duration),
+               "--timeout", str(timeout), "--worker", "--quiet"]
+        for k, v in headers.items():
+            cmd += ["-H", "%s: %s" % (k, v)]
+        if body:
+            cmd += ["-B", body if isinstance(body, str) else body.decode("utf-8")]
+        children.append(subprocess.Popen(cmd, stdout=subprocess.PIPE,
+                                         stderr=subprocess.DEVNULL))
+    reports = []
+    failed = 0
+    for ch in children:
+        out, _ = ch.communicate()
+        try:
+            reports.append(json.loads(out.decode("utf-8")))
+        except Exception:
+            failed += 1
+    wall = time.time() - t0
+    if failed:
+        eprint("警告：%d/%d 个子进程无有效输出（可能崩溃），结果可能偏低"
+               % (failed, processes))
+    if not reports:
+        return {
+            "name": name, "url": url, "method": method,
+            "concurrency": per_proc * processes, "processes": processes,
+            "total_requests": 0, "ok": 0, "errors": 0,
+            "throughput_rps": 0.0, "duration_s": round(wall, 2),
+            "latency_ms": {"min": 0, "mean": 0, "p50": 0, "p95": 0, "p99": 0, "max": 0},
+            "status_counts": {"ERR": 0},
+        }
+    return aggregate(name, url, method, per_proc, processes, reports, wall)
+
+
 def print_report_row(r):
     """打印单 case 的 Markdown 表格行。"""
     lat = r["latency_ms"]
-    print("| %s | %s | %d | %d | %d | %.1f | %.1f | %.1f | %.1f | %.1f | %s |" % (
-        r["name"], r["method"], r["concurrency"],
+    proc = " ×%d进程" % r["processes"] if r.get("processes", 1) > 1 else ""
+    print("| %s | %s | %d%s | %d | %d | %.1f | %.1f | %.1f | %.1f | %.1f | %s |" % (
+        r["name"], r["method"], r["concurrency"], proc,
         r["total_requests"], r["errors"], r["throughput_rps"],
         lat["p50"], lat["p95"], lat["max"], lat["mean"],
         r["status_counts"],
@@ -205,6 +313,10 @@ def load_scenario(path):
     return sc
 
 
+def _body_bytes(body):
+    return body.encode("utf-8") if isinstance(body, str) else body
+
+
 def run_scenario(sc, args, quiet):
     base = (sc.get("base_url") or "http://127.0.0.1:8889").rstrip("/")
     g = sc.get("global", {}) or {}
@@ -214,6 +326,7 @@ def run_scenario(sc, args, quiet):
     cooldown = float(g.get("cooldown", args.cooldown))
     timeout = float(g.get("timeout", args.timeout))
     warmup = float(g.get("warmup", args.warmup))
+    processes = max(1, int(args.processes))
 
     results = []
     for i, case in enumerate(sc["cases"]):
@@ -232,12 +345,19 @@ def run_scenario(sc, args, quiet):
         c_conc = int(case.get("concurrency", concurrency))
         c_dur = float(case.get("duration", duration))
 
-        r = run_one(name, url, c_method, c_headers,
-                    c_body.encode("utf-8") if isinstance(c_body, str) else c_body,
-                    c_conc, c_dur, timeout, warmup, quiet)
+        if processes > 1:
+            r = run_case_multi(name, url, c_method, c_headers,
+                               _body_bytes(c_body), c_conc, c_dur, timeout,
+                               processes, quiet)
+        else:
+            # 多进程模式不做预热（每进程并发已足够热身）；单进程保留预热
+            r = run_one(name, url, c_method, c_headers,
+                        _body_bytes(c_body), c_conc, c_dur, timeout,
+                        warmup if processes == 1 else 0, quiet)
         results.append(r)
         if not quiet:
-            print_report_header() if i == 0 else None
+            if i == 0:
+                print_report_header()
             print_report_row(r)
         if cooldown > 0 and i < len(sc["cases"]) - 1:
             if not quiet:
@@ -254,8 +374,10 @@ def main():
         epilog=(
             "单 URL 示例:\n"
             "  python loadtest.py http://127.0.0.1:8889/api/products -c 100 -d 10\n\n"
+            "多进程示例（4 进程各 200 并发 = 800 有效并发）:\n"
+            "  python loadtest.py http://127.0.0.1:8889/api/products -c 200 -P 4 -d 10\n\n"
             "场景批量示例:\n"
-            "  python loadtest.py --scenario scenarios.example.json\n\n"
+            "  python loadtest.py --scenario scenarios.example.json -P 4\n\n"
             "POST 带 JSON body:\n"
             '  python loadtest.py http://127.0.0.1:8889/api/products -X POST \\\n'
             '      -H "Content-Type: application/json" -B \'{"name":"x"}\'\n'
@@ -263,7 +385,10 @@ def main():
     )
     p.add_argument("url", nargs="?", help="目标 URL（与 --scenario 二选一）")
     p.add_argument("--scenario", "-S", help="场景 JSON 文件路径（见 scenarios.example.json）")
-    p.add_argument("--concurrency", "-c", type=int, default=50, help="并发数（默认 50）")
+    p.add_argument("--concurrency", "-c", type=int, default=50,
+                   help="每进程并发数（默认 50）；-P>1 时总有效并发=c×P")
+    p.add_argument("--processes", "-P", type=int, default=1,
+                   help="并行进程数（默认 1）；多进程突破单 Python 进程 GIL/同机 CPU 瓶颈")
     p.add_argument("--duration", "-d", type=float, default=10, help="单轮压测时长/秒（默认 10）")
     p.add_argument("--method", "-X", default="GET", help="HTTP 方法（默认 GET）")
     p.add_argument("--header", "-H", action="append", default=[],
@@ -276,6 +401,7 @@ def main():
     p.add_argument("--timeout", type=float, default=10, help="单请求超时/秒（默认 10）")
     p.add_argument("--json", help="把报告写入该 JSON 文件路径")
     p.add_argument("--quiet", "-q", action="store_true", help="只输出 JSON 报告，不打印表格")
+    p.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--version", action="version", version="loadtest.py %s" % VERSION)
     args = p.parse_args()
 
@@ -286,7 +412,24 @@ def main():
         with open(args.body_file, "r", encoding="utf-8") as bf:
             body = bf.read()
 
-    # 模式分发
+    # ===== 子进程 worker 模式：跑一轮并把 JSON 打到 stdout 即退出 =====
+    if args.worker:
+        if not args.url:
+            eprint("worker 模式需要 url")
+            sys.exit(2)
+        body_bytes = _body_bytes(body)
+        stat = _bench(*build_target(args.url), args.method, headers, body_bytes,
+                      args.concurrency, args.duration, args.timeout)
+        report = {
+            "name": "worker", "url": args.url, "method": args.method,
+            "concurrency": args.concurrency, **stat,
+        }
+        print(json.dumps(report, ensure_ascii=False))
+        sys.exit(0)
+
+    processes = max(1, int(args.processes))
+
+    # ===== 场景模式 =====
     if args.scenario:
         try:
             sc = load_scenario(args.scenario)
@@ -301,21 +444,36 @@ def main():
                 print_report_row(r)
         if args.json:
             with open(args.json, "w", encoding="utf-8") as f:
-                json.dump(results, f, ensure_ascii=False, indent=2)
+                json.dump([strip_samples(r) for r in results], f,
+                          ensure_ascii=False, indent=2)
             eprint("报告已写入 %s" % args.json)
+        elif args.quiet:
+            print(json.dumps([strip_samples(r) for r in results], ensure_ascii=False))
         sys.exit(0)
 
+    # ===== 单 URL 模式 =====
     if not args.url:
         p.error("必须提供 url 或 --scenario")
 
-    body_bytes = body.encode("utf-8") if isinstance(body, str) else body
+    body_bytes = _body_bytes(body)
     all_results = []
     for rnd in range(args.rounds):
         if args.rounds > 1 and not args.quiet:
             eprint("===== 第 %d/%d 轮 =====" % (rnd + 1, args.rounds))
-        r = run_one("round-%d" % (rnd + 1), args.url, args.method,
-                    headers, body_bytes, args.concurrency, args.duration,
-                    args.timeout, args.warmup, args.quiet)
+        if processes > 1:
+            # 首轮前用单进程预热一次，让服务端缓存/连接进入稳态（仅当 warmup>0）
+            if args.warmup > 0 and rnd == 0:
+                if not args.quiet:
+                    eprint("[预热] 单进程预热 %ds（不计入统计）" % args.warmup)
+                run_one("warmup", args.url, args.method, headers, body_bytes,
+                        args.concurrency, args.warmup, args.timeout, 0, True)
+            r = run_case_multi("round-%d" % (rnd + 1), args.url, args.method,
+                               headers, body_bytes, args.concurrency,
+                               args.duration, args.timeout, processes, args.quiet)
+        else:
+            r = run_one("round-%d" % (rnd + 1), args.url, args.method,
+                        headers, body_bytes, args.concurrency, args.duration,
+                        args.timeout, args.warmup if rnd == 0 else 0, args.quiet)
         all_results.append(r)
         if not args.quiet:
             print_report_header()
@@ -327,10 +485,11 @@ def main():
 
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:
-            json.dump(all_results, f, ensure_ascii=False, indent=2)
+            json.dump([strip_samples(r) for r in all_results], f,
+                      ensure_ascii=False, indent=2)
         eprint("报告已写入 %s" % args.json)
     elif args.quiet:
-        print(json.dumps(all_results, ensure_ascii=False))
+        print(json.dumps([strip_samples(r) for r in all_results], ensure_ascii=False))
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 
 > 位置：`scripts/loadtest/loadtest.py`
 > 用途：对本项目的 `product-api` / `user-api` 做本地并发压测，验证改造后的承载力。
-> 特点：**纯 Python 标准库、无需安装任何依赖、keep-alive 长连接、支持单 URL 与场景批量两种模式。**
+> 特点：**纯 Python 标准库、无需安装任何依赖、keep-alive 长连接、单 URL 与场景批量两种模式、多进程（-P）突破单进程吞吐天花板。**
 
 ---
 
@@ -42,6 +42,39 @@ python scripts/loadtest/loadtest.py --scenario scripts/loadtest/scenarios.exampl
 场景文件里已预置 `product-api` 的公共只读端点（`/api/home`、`/api/categories`、
 `/api/products`、`/api/products?keyword=mug`、`/api/products/1`）。
 
+### 2.3 多进程模式（突破单 Python 进程的吞吐天花板）⭐
+
+**为什么需要它**：单个 Python 进程因为 GIL + 与被压服务抢同一台机器的 CPU，
+自身就有吞吐上限。实测在本地（i7-12700H）压 `product-api` 时，**单进程最多约
+5000 RPS**，但并行开多个进程就能翻倍——这说明瓶颈在「压测客户端」而非「你的服务 /
+硬件」。
+
+```bash
+# 4 个进程、每进程 200 并发 = 800 有效并发（本机实测 ≈ 1 万 RPS）
+python scripts/loadtest/loadtest.py http://127.0.0.1:8889/api/products -c 200 -P 4 -d 10
+
+# 场景模式同样支持 -P
+python scripts/loadtest/loadtest.py --scenario scripts/loadtest/scenarios.example.json -P 4
+```
+
+- `-c` 是**每进程**的并发数；`-P` 是并行进程数；**有效总并发 = `c × P`**（表格里的
+  「并发」列会显示 `400 ×4进程` 这样的字样）。
+- 父进程会 spawn `P` 个子进程，各自跑一轮压测并把 JSON 结果回传，父进程合并计数、
+  重算延迟分位与吞吐（吞吐 = 总成功数 / 父进程实测墙钟时间）。
+- 进程越多，压测机自身 CPU 占用越高；想逼出服务端**真实**上限，要么多开进程，要么用
+  独立压测机 / 专业工具（wrk、hey、vegeta）。
+
+#### 本地实测扩展性（同一台机器、Redis 命中模式、列表接口）
+
+| 有效并发 | 进程数 `-P` | 吞吐(RPS) | 对比 P=1 |
+|---|---|---|---|
+| 100 | 1 | 5284 | — |
+| 200 | 2 | 8126 | +54% |
+| 400 | 4 | 10109 | +91% |
+
+> 全程零错误；p50 仅从 17ms 缓升到 34ms，说明服务端仍有余量。这正好印证：单进程
+> 数字是「测量工具的天花板」，不是「系统的天花板」。
+
 ---
 
 ## 3. 全部参数
@@ -50,7 +83,8 @@ python scripts/loadtest/loadtest.py --scenario scripts/loadtest/scenarios.exampl
 |---|---|---|---|
 | `url` | — | — | 目标 URL（与 `--scenario` 二选一） |
 | `--scenario` | `-S` | — | 场景 JSON 文件路径（批量多端点） |
-| `--concurrency` | `-c` | `50` | 并发数（同时发起的请求数） |
+| `--concurrency` | `-c` | `50` | **每进程**并发数（同时发起的请求数）；`-P>1` 时总有效并发 = `c × P` |
+| `--processes` | `-P` | `1` | 并行进程数；多进程突破单 Python 进程的 GIL / 同机 CPU 瓶颈（见 2.3 节） |
 | `--duration` | `-d` | `10` | 单轮压测时长（秒） |
 | `--method` | `-X` | `GET` | HTTP 方法 |
 | `--header` | `-H` | — | 请求头，可重复；格式 `Key: Value`（如鉴权 `Authorization: Bearer xxx`） |
@@ -186,6 +220,14 @@ taskkill //F //PID <PID>
 说明 Redis 没装且缓存层未做降级。本项目 `product-api` 的缓存旁路已做优雅降级：
 启动 Ping 探活失败即标记 `disabled`，之后所有读请求零成本短路回 DB，不会卡请求。
 确认 `product-api/internal/cache/cache.go` 的 `disabled` 短路逻辑在位即可。
+
+### 7.4 单进程压测只有 ~5000 RPS，是不是我机器太弱？
+
+**不是机器弱**（本项目本地是 i7-12700H 14 核 20 线程 + 32GB），是**单个 Python
+压测进程自身到顶了**：Python 受 GIL 限制，且压测机与被压服务挤在同一台机器抢 CPU。
+受控验证：并行开 2 个进程吞吐从 ~5000 直接到 ~8100，开 4 个到 ~10000——服务端远没
+吃饱（系统负载峰值才 76%）。**解决：加 `-P` 多开进程**（见 2.3 节），或换独立压测机 /
+wrk 等专业工具。
 
 ---
 

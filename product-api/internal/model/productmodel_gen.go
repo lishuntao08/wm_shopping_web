@@ -38,19 +38,24 @@ type (
 	}
 
 	Product struct {
-		Id          int64          `db:"id"`
-		CategoryId  int64          `db:"category_id"`
-		Name        string         `db:"name"`
-		Slug        string         `db:"slug"`
-		Description sql.NullString `db:"description"`
-		Price       float64        `db:"price"`
-		Currency    string         `db:"currency"`
-		Image       string         `db:"image"`
-		Gallery     sql.NullString `db:"gallery"`
-		Stock       int64          `db:"stock"`
-		Featured    int64          `db:"featured"`
-		CreateTime  time.Time      `db:"create_time"`
-		UpdateTime  time.Time      `db:"update_time"`
+		Id           int64          `db:"id"`
+		CategoryId   int64          `db:"category_id"`
+		Name         string         `db:"name"`
+		Slug         string         `db:"slug"`
+		Description  sql.NullString `db:"description"`
+		Price        float64        `db:"price"`
+		Currency     string         `db:"currency"`
+		Image        string         `db:"image"`
+		Gallery      sql.NullString `db:"gallery"`
+		Video        string         `db:"video"`
+		Params       sql.NullString `db:"params"`
+		Specs        sql.NullString `db:"specs"`
+		DetailImages sql.NullString `db:"detail_images"`
+		DetailText   sql.NullString `db:"detail_text"`
+		Stock        int64          `db:"stock"`
+		Featured     int64          `db:"featured"`
+		CreateTime   time.Time      `db:"create_time"`
+		UpdateTime   time.Time      `db:"update_time"`
 	}
 )
 
@@ -96,14 +101,14 @@ func (m *defaultProductModel) FindOneBySlug(ctx context.Context, slug string) (*
 }
 
 func (m *defaultProductModel) Insert(ctx context.Context, data *Product) (sql.Result, error) {
-	query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, productRowsExpectAutoSet)
-	ret, err := m.conn.ExecCtx(ctx, query, data.CategoryId, data.Name, data.Slug, data.Description, data.Price, data.Currency, data.Image, data.Gallery, data.Stock, data.Featured)
+	query := fmt.Sprintf("insert into %s (%s) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", m.table, productRowsExpectAutoSet)
+	ret, err := m.conn.ExecCtx(ctx, query, data.CategoryId, data.Name, data.Slug, data.Description, data.Price, data.Currency, data.Image, data.Gallery, data.Video, data.Params, data.Specs, data.DetailImages, data.DetailText, data.Stock, data.Featured)
 	return ret, err
 }
 
 func (m *defaultProductModel) Update(ctx context.Context, newData *Product) error {
 	query := fmt.Sprintf("update %s set %s where `id` = ?", m.table, productRowsWithPlaceHolder)
-	_, err := m.conn.ExecCtx(ctx, query, newData.CategoryId, newData.Name, newData.Slug, newData.Description, newData.Price, newData.Currency, newData.Image, newData.Gallery, newData.Stock, newData.Featured, newData.Id)
+	_, err := m.conn.ExecCtx(ctx, query, newData.CategoryId, newData.Name, newData.Slug, newData.Description, newData.Price, newData.Currency, newData.Image, newData.Gallery, newData.Video, newData.Params, newData.Specs, newData.DetailImages, newData.DetailText, newData.Stock, newData.Featured, newData.Id)
 	return err
 }
 

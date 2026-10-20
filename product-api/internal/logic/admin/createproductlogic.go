@@ -47,16 +47,21 @@ func (l *CreateProductLogic) CreateProduct(req *types.CreateProductRequest) (res
 		currency = "USD"
 	}
 	res, err := l.svcCtx.ProductModel.Insert(l.ctx, &model.Product{
-		CategoryId:  req.CategoryId,
-		Name:        req.Name,
-		Slug:        req.Slug,
-		Description: sql.NullString{String: req.Description, Valid: req.Description != ""},
-		Price:       req.Price,
-		Currency:    currency,
-		Image:       req.Image,
-		Gallery:     sql.NullString{String: converter.GalleryToJSON(req.Gallery), Valid: len(req.Gallery) > 0},
-		Stock:       req.Stock,
-		Featured:    converter.BoolToInt(req.Featured),
+		CategoryId:   req.CategoryId,
+		Name:         req.Name,
+		Slug:         req.Slug,
+		Description:  sql.NullString{String: req.Description, Valid: req.Description != ""},
+		Price:        req.Price,
+		Currency:     currency,
+		Image:        req.Image,
+		Gallery:      sql.NullString{String: converter.GalleryToJSON(req.Gallery), Valid: len(req.Gallery) > 0},
+		Video:        req.Video,
+		Params:       sql.NullString{String: converter.ParamsToJSON(req.Params), Valid: len(req.Params) > 0},
+		Specs:        sql.NullString{String: converter.SpecsToJSON(req.Specs), Valid: len(req.Specs) > 0},
+		DetailImages: sql.NullString{String: converter.GalleryToJSON(req.DetailImages), Valid: len(req.DetailImages) > 0},
+		DetailText:   sql.NullString{String: req.DetailText, Valid: req.DetailText != ""},
+		Stock:        req.Stock,
+		Featured:     converter.BoolToInt(req.Featured),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("insert product: %w", err)

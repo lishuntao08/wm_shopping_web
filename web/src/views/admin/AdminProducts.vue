@@ -14,6 +14,8 @@ import type {
   Product,
   CreateProductRequest,
   UpdateProductRequest,
+  ParamItem,
+  SpecGroup,
 } from '../../types/catalog'
 
 const { t } = useI18n()
@@ -37,6 +39,11 @@ const form = ref<{
   image: string
   description: string
   gallery: string[]
+  video: string
+  params: ParamItem[]
+  specs: SpecGroup[]
+  detailImages: string[]
+  detailText: string
 }>({
   categoryId: 0,
   name: '',
@@ -48,6 +55,11 @@ const form = ref<{
   image: '',
   description: '',
   gallery: [],
+  video: '',
+  params: [],
+  specs: [],
+  detailImages: [],
+  detailText: '',
 })
 const formError = ref('')
 const uploading = ref(false)
@@ -87,6 +99,11 @@ function openCreate() {
     image: '',
     description: '',
     gallery: [],
+    video: '',
+    params: [],
+    specs: [],
+    detailImages: [],
+    detailText: '',
   }
   formError.value = ''
   showForm.value = true
@@ -104,6 +121,14 @@ function openEdit(p: Product) {
     image: p.image,
     description: p.description,
     gallery: (p.gallery || []).filter((x) => x !== p.image),
+    video: p.video || '',
+    params: (p.params || []).map((x) => ({ ...x })),
+    specs: (p.specs || []).map((s) => ({
+      name: s.name,
+      options: (s.options || []).map((o) => ({ ...o })),
+    })),
+    detailImages: (p.detailImages || []).filter((x) => x !== p.image),
+    detailText: p.detailText || '',
   }
   formError.value = ''
   showForm.value = true
@@ -135,6 +160,24 @@ async function onGallery(e: Event) {
     input.value = ''
   }
 }
+// 详情图集多图上传
+async function onDetailImages(e: Event) {
+  const input = e.target as HTMLInputElement
+  const files = Array.from(input.files || [])
+  if (!files.length) return
+  uploading.value = true
+  try {
+    for (const f of files) {
+      const { url } = await adminUpload(f)
+      form.value.detailImages.push(url)
+    }
+  } catch (err) {
+    formError.value = (err as Error).message
+  } finally {
+    uploading.value = false
+    input.value = ''
+  }
+}
 async function uploadTo(field: 'image', file: File) {
   uploading.value = true
   try {
@@ -148,6 +191,30 @@ async function uploadTo(field: 'image', file: File) {
 }
 function removeGallery(idx: number) {
   form.value.gallery.splice(idx, 1)
+}
+function removeDetailImage(idx: number) {
+  form.value.detailImages.splice(idx, 1)
+}
+
+// 参数：动态键值行
+function addParam() {
+  form.value.params.push({ key: '', value: '' })
+}
+function removeParam(idx: number) {
+  form.value.params.splice(idx, 1)
+}
+// 规格：动态规格组 + 选项
+function addSpec() {
+  form.value.specs.push({ name: '', options: [{ label: '', price: 0 }] })
+}
+function removeSpec(idx: number) {
+  form.value.specs.splice(idx, 1)
+}
+function addOption(specIdx: number) {
+  form.value.specs[specIdx].options.push({ label: '', price: 0 })
+}
+function removeOption(specIdx: number, optIdx: number) {
+  form.value.specs[specIdx].options.splice(optIdx, 1)
 }
 
 async function submit() {
@@ -163,6 +230,13 @@ async function submit() {
     image: form.value.image,
     description: form.value.description,
     gallery: form.value.gallery,
+    video: form.value.video,
+    params: form.value.params.filter((p) => p.key && p.value),
+    specs: form.value.specs
+      .filter((s) => s.name)
+      .map((s) => ({ name: s.name, options: s.options.filter((o) => o.label) })),
+    detailImages: form.value.detailImages,
+    detailText: form.value.detailText,
   }
   try {
     if (editing.value) {
@@ -277,6 +351,43 @@ onMounted(load)
           <textarea v-model="form.description" rows="3"></textarea>
         </label>
 
+        <label class="block">{{ t('admin.video') }}
+          <input v-model="form.video" placeholder="/uploads/products/demo.mp4" />
+        </label>
+
+        <!-- 参数：动态键值行 -->
+        <div class="block">
+          <div class="block-head">
+            <span>{{ t('admin.params') }}</span>
+            <button type="button" class="mini" @click="addParam">+ {{ t('admin.addParam') }}</button>
+          </div>
+          <div v-for="(p, i) in form.params" :key="i" class="kv-row">
+            <input v-model="p.key" :placeholder="t('admin.paramKey')" />
+            <input v-model="p.value" :placeholder="t('admin.paramValue')" />
+            <button type="button" class="rm-txt" @click="removeParam(i)">×</button>
+          </div>
+        </div>
+
+        <!-- 规格：动态规格组 + 选项 -->
+        <div class="block">
+          <div class="block-head">
+            <span>{{ t('admin.specs') }}</span>
+            <button type="button" class="mini" @click="addSpec">+ {{ t('admin.addSpec') }}</button>
+          </div>
+          <div v-for="(s, si) in form.specs" :key="si" class="spec-card">
+            <div class="spec-head">
+              <input v-model="s.name" :placeholder="t('admin.specName')" />
+              <button type="button" class="rm-txt" @click="removeSpec(si)">×</button>
+            </div>
+            <div v-for="(o, oi) in s.options" :key="oi" class="kv-row">
+              <input v-model="o.label" :placeholder="t('admin.optionLabel')" />
+              <input v-model.number="o.price" type="number" step="0.01" :placeholder="t('admin.optionPrice')" />
+              <button type="button" class="rm-txt" @click="removeOption(si, oi)">×</button>
+            </div>
+            <button type="button" class="mini" @click="addOption(si)">+ {{ t('admin.addOption') }}</button>
+          </div>
+        </div>
+
         <!-- 图集：多图上传 + 预览网格 + 删除 -->
         <label class="block">{{ t('admin.gallery') }}
           <label class="upload-btn wide">
@@ -289,6 +400,24 @@ onMounted(load)
               <button type="button" class="rm" @click="removeGallery(i)">×</button>
             </div>
           </div>
+        </label>
+
+        <!-- 详情图集：多图上传 -->
+        <label class="block">{{ t('admin.detailImages') }}
+          <label class="upload-btn wide">
+            {{ uploading ? t('common.loading') : '⬆ ' + t('admin.uploadImages') }}
+            <input type="file" accept="image/*" multiple hidden @change="onDetailImages" />
+          </label>
+          <div class="gallery-grid" v-if="form.detailImages.length">
+            <div v-for="(g, i) in form.detailImages" :key="i" class="g-item">
+              <img :src="g" />
+              <button type="button" class="rm" @click="removeDetailImage(i)">×</button>
+            </div>
+          </div>
+        </label>
+
+        <label class="block">{{ t('admin.detailText') }}
+          <textarea v-model="form.detailText" rows="6"></textarea>
         </label>
 
         <p v-if="formError" class="err">{{ formError }}</p>
@@ -391,7 +520,7 @@ th {
   background: #fff;
   padding: 24px;
   border-radius: 12px;
-  width: 480px;
+  width: 520px;
   max-height: 90vh;
   overflow-y: auto;
   display: flex;
@@ -486,6 +615,54 @@ th {
   cursor: pointer;
   font-size: 13px;
   line-height: 1;
+}
+.block-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  color: #111827;
+}
+.mini {
+  border: 1px dashed #2563eb;
+  background: #eff6ff;
+  color: #2563eb;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.kv-row {
+  display: flex;
+  gap: 8px;
+}
+.kv-row input {
+  flex: 1;
+}
+.rm-txt {
+  border: none;
+  background: transparent;
+  color: #ef4444;
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  padding: 0 6px;
+}
+.spec-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #fafafa;
+}
+.spec-head {
+  display: flex;
+  gap: 8px;
+}
+.spec-head input {
+  flex: 1;
 }
 .actions {
   display: flex;

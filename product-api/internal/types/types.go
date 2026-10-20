@@ -19,16 +19,21 @@ type CreateCategoryRequest struct {
 }
 
 type CreateProductRequest struct {
-	CategoryId  int64    `json:"categoryId"`
-	Name        string   `json:"name"`
-	Slug        string   `json:"slug"`
-	Description string   `json:"description,optional"`
-	Price       float64  `json:"price"`
-	Currency    string   `json:"currency,optional"`
-	Image       string   `json:"image,optional"`
-	Gallery     []string `json:"gallery,optional"`
-	Stock       int64    `json:"stock,optional"`
-	Featured    bool     `json:"featured,optional"`
+	CategoryId   int64       `json:"categoryId"`
+	Name         string      `json:"name"`
+	Slug         string      `json:"slug"`
+	Description  string      `json:"description,optional"`
+	Price        float64     `json:"price"`
+	Currency     string      `json:"currency,optional"`
+	Image        string      `json:"image,optional"`
+	Gallery      []string    `json:"gallery,optional"`
+	Video        string      `json:"video,optional"`
+	Params       []ParamItem `json:"params,optional"`
+	Specs        []SpecGroup `json:"specs,optional"`
+	DetailImages []string    `json:"detailImages,optional"`
+	DetailText   string      `json:"detailText,optional"`
+	Stock        int64       `json:"stock,optional"`
+	Featured     bool        `json:"featured,optional"`
 }
 
 type DeleteCategoryRequest struct {
@@ -37,11 +42,6 @@ type DeleteCategoryRequest struct {
 
 type DeleteProductRequest struct {
 	Id int64 `path:"id"`
-}
-
-// UploadResponse is returned by the admin image upload endpoint.
-type UploadResponse struct {
-	Url string `json:"url"`
 }
 
 type GetProductRequest struct {
@@ -73,19 +73,46 @@ type ListProductsResponse struct {
 	Products []*Product `json:"products"`
 }
 
+type ParamItem struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+
 type Product struct {
-	Id          int64    `json:"id"`
-	CategoryId  int64    `json:"categoryId"`
-	Name        string   `json:"name"`
-	Slug        string   `json:"slug"`
-	Description string   `json:"description"`
-	Price       float64  `json:"price"`
-	Currency    string   `json:"currency"`
-	Image       string   `json:"image"`
-	Gallery     []string `json:"gallery"`
-	Stock       int64    `json:"stock"`
-	Featured    bool     `json:"featured"`
-	CreatedAt   string   `json:"createdAt"`
+	Id           int64       `json:"id"`
+	CategoryId   int64       `json:"categoryId"`
+	Name         string      `json:"name"`
+	Slug         string      `json:"slug"`
+	Description  string      `json:"description"`
+	Price        float64     `json:"price"`
+	Currency     string      `json:"currency"`
+	Image        string      `json:"image"`
+	Gallery      []string    `json:"gallery"`
+	Video        string      `json:"video"`
+	Params       []ParamItem `json:"params"`
+	Specs        []SpecGroup `json:"specs"`
+	DetailImages []string    `json:"detailImages"`
+	DetailText   string      `json:"detailText"`
+	Stock        int64       `json:"stock"`
+	Featured     bool        `json:"featured"`
+	CreatedAt    string      `json:"createdAt"`
+}
+
+// UploadResponse is returned by the admin upload endpoint.
+// NOTE: the upload endpoint is hand-wired (not declared in product.api), so this type is
+// kept here manually and must be re-added if types.go is regenerated via `goctl api go`.
+type UploadResponse struct {
+	Url string `json:"url"`
+}
+
+type SpecGroup struct {
+	Name    string       `json:"name"`
+	Options []SpecOption `json:"options"`
+}
+
+type SpecOption struct {
+	Label string  `json:"label"`
+	Price float64 `json:"price,optional"`
 }
 
 type UpdateCategoryRequest struct {
@@ -97,15 +124,20 @@ type UpdateCategoryRequest struct {
 }
 
 type UpdateProductRequest struct {
-	Id          int64    `path:"id"`
-	CategoryId  int64    `json:"categoryId,optional"`
-	Name        string   `json:"name,optional"`
-	Slug        string   `json:"slug,optional"`
-	Description string   `json:"description,optional"`
-	Price       float64  `json:"price,optional"`
-	Currency    string   `json:"currency,optional"`
-	Image       string   `json:"image,optional"`
-	Gallery     []string `json:"gallery,optional"`
-	Stock       int64    `json:"stock,optional"`
-	Featured    bool     `json:"featured,optional"`
+	Id           int64       `path:"id"`
+	CategoryId   int64       `json:"categoryId,optional"`
+	Name         string      `json:"name,optional"`
+	Slug         string      `json:"slug,optional"`
+	Description  string      `json:"description,optional"`
+	Price        float64     `json:"price,optional"`
+	Currency     string      `json:"currency,optional"`
+	Image        string      `json:"image,optional"`
+	Gallery      []string    `json:"gallery,optional"`
+	Video        string      `json:"video,optional"`
+	Params       []ParamItem `json:"params,optional"`
+	Specs        []SpecGroup `json:"specs,optional"`
+	DetailImages []string    `json:"detailImages,optional"`
+	DetailText   string      `json:"detailText,optional"`
+	Stock        int64       `json:"stock,optional"`
+	Featured     bool        `json:"featured,optional"`
 }

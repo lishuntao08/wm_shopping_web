@@ -8,19 +8,36 @@ type (
 		Image string `json:"image"`
 		Sort  int64  `json:"sort"`
 	}
+	ParamItem {
+		Key   string `json:"key"`
+		Value string `json:"value"`
+	}
+	SpecOption {
+		Label string  `json:"label"`
+		Price float64 `json:"price,optional"`
+	}
+	SpecGroup {
+		Name    string       `json:"name"`
+		Options []SpecOption `json:"options"`
+	}
 	Product {
-		Id          int64    `json:"id"`
-		CategoryId  int64    `json:"categoryId"`
-		Name        string   `json:"name"`
-		Slug        string   `json:"slug"`
-		Description string   `json:"description"`
-		Price       float64  `json:"price"`
-		Currency    string   `json:"currency"`
-		Image       string   `json:"image"`
-		Gallery     []string `json:"gallery"`
-		Stock       int64    `json:"stock"`
-		Featured    bool     `json:"featured"`
-		CreatedAt   string   `json:"createdAt"`
+		Id           int64       `json:"id"`
+		CategoryId   int64       `json:"categoryId"`
+		Name         string      `json:"name"`
+		Slug         string      `json:"slug"`
+		Description  string      `json:"description"`
+		Price        float64     `json:"price"`
+		Currency     string      `json:"currency"`
+		Image        string      `json:"image"`
+		Gallery      []string    `json:"gallery"`
+		Video        string      `json:"video"`
+		Params       []ParamItem `json:"params"`
+		Specs        []SpecGroup `json:"specs"`
+		DetailImages []string    `json:"detailImages"`
+		DetailText   string      `json:"detailText"`
+		Stock        int64       `json:"stock"`
+		Featured     bool        `json:"featured"`
+		CreatedAt    string      `json:"createdAt"`
 	}
 	ListCategoriesResponse {
 		Categories []*Category `json:"categories"`
@@ -63,29 +80,39 @@ type (
 		Id int64 `path:"id"`
 	}
 	CreateProductRequest {
-		CategoryId  int64    `json:"categoryId"`
-		Name        string   `json:"name"`
-		Slug        string   `json:"slug"`
-		Description string   `json:"description,optional"`
-		Price       float64  `json:"price"`
-		Currency    string   `json:"currency,optional"`
-		Image       string   `json:"image,optional"`
-		Gallery     []string `json:"gallery,optional"`
-		Stock       int64    `json:"stock,optional"`
-		Featured    bool     `json:"featured,optional"`
+		CategoryId   int64       `json:"categoryId"`
+		Name         string      `json:"name"`
+		Slug         string      `json:"slug"`
+		Description  string      `json:"description,optional"`
+		Price        float64     `json:"price"`
+		Currency     string      `json:"currency,optional"`
+		Image        string      `json:"image,optional"`
+		Gallery      []string    `json:"gallery,optional"`
+		Video        string      `json:"video,optional"`
+		Params       []ParamItem `json:"params,optional"`
+		Specs        []SpecGroup `json:"specs,optional"`
+		DetailImages []string    `json:"detailImages,optional"`
+		DetailText   string      `json:"detailText,optional"`
+		Stock        int64       `json:"stock,optional"`
+		Featured     bool        `json:"featured,optional"`
 	}
 	UpdateProductRequest {
-		Id          int64    `path:"id"`
-		CategoryId  int64    `json:"categoryId,optional"`
-		Name        string   `json:"name,optional"`
-		Slug        string   `json:"slug,optional"`
-		Description string   `json:"description,optional"`
-		Price       float64  `json:"price,optional"`
-		Currency    string   `json:"currency,optional"`
-		Image       string   `json:"image,optional"`
-		Gallery     []string `json:"gallery,optional"`
-		Stock       int64    `json:"stock,optional"`
-		Featured    bool     `json:"featured,optional"`
+		Id           int64       `path:"id"`
+		CategoryId   int64       `json:"categoryId,optional"`
+		Name         string      `json:"name,optional"`
+		Slug         string      `json:"slug,optional"`
+		Description  string      `json:"description,optional"`
+		Price        float64     `json:"price,optional"`
+		Currency     string      `json:"currency,optional"`
+		Image        string      `json:"image,optional"`
+		Gallery      []string    `json:"gallery,optional"`
+		Video        string      `json:"video,optional"`
+		Params       []ParamItem `json:"params,optional"`
+		Specs        []SpecGroup `json:"specs,optional"`
+		DetailImages []string    `json:"detailImages,optional"`
+		DetailText   string      `json:"detailText,optional"`
+		Stock        int64       `json:"stock,optional"`
+		Featured     bool        `json:"featured,optional"`
 	}
 	DeleteProductRequest {
 		Id int64 `path:"id"`

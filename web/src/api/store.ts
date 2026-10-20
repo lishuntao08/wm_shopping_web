@@ -16,8 +16,8 @@ export function getCart() {
   return request.get<CartListResponse>('/cart').then((r) => r.data)
 }
 
-export function addToCart(productId: number, quantity = 1) {
-  return request.post('/cart', { productId, quantity }).then((r) => r.data)
+export function addToCart(productId: number, quantity = 1, spec?: string) {
+  return request.post('/cart', { productId, quantity, spec }).then((r) => r.data)
 }
 
 export function updateCart(id: number, quantity: number) {

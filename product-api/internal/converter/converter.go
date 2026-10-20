@@ -29,27 +29,48 @@ func ToProductType(p *model.Product) *types.Product {
 	if p.Gallery.Valid && p.Gallery.String != "" {
 		_ = json.Unmarshal([]byte(p.Gallery.String), &gallery)
 	}
+	var params []types.ParamItem
+	if p.Params.Valid && p.Params.String != "" {
+		_ = json.Unmarshal([]byte(p.Params.String), &params)
+	}
+	var specs []types.SpecGroup
+	if p.Specs.Valid && p.Specs.String != "" {
+		_ = json.Unmarshal([]byte(p.Specs.String), &specs)
+	}
+	var detailImages []string
+	if p.DetailImages.Valid && p.DetailImages.String != "" {
+		_ = json.Unmarshal([]byte(p.DetailImages.String), &detailImages)
+	}
 	desc := ""
 	if p.Description.Valid {
 		desc = p.Description.String
+	}
+	detailText := ""
+	if p.DetailText.Valid {
+		detailText = p.DetailText.String
 	}
 	createdAt := ""
 	if !p.CreateTime.IsZero() {
 		createdAt = p.CreateTime.Format(time.RFC3339)
 	}
 	return &types.Product{
-		Id:          p.Id,
-		CategoryId:  p.CategoryId,
-		Name:        p.Name,
-		Slug:        p.Slug,
-		Description: desc,
-		Price:       p.Price,
-		Currency:    p.Currency,
-		Image:       p.Image,
-		Gallery:     gallery,
-		Stock:       p.Stock,
-		Featured:    p.Featured == 1,
-		CreatedAt:   createdAt,
+		Id:           p.Id,
+		CategoryId:   p.CategoryId,
+		Name:         p.Name,
+		Slug:         p.Slug,
+		Description:  desc,
+		Price:        p.Price,
+		Currency:     p.Currency,
+		Image:        p.Image,
+		Gallery:      gallery,
+		Video:        p.Video,
+		Params:       params,
+		Specs:        specs,
+		DetailImages: detailImages,
+		DetailText:   detailText,
+		Stock:        p.Stock,
+		Featured:     p.Featured == 1,
+		CreatedAt:    createdAt,
 	}
 }
 
@@ -59,6 +80,30 @@ func GalleryToJSON(gallery []string) string {
 		return ""
 	}
 	b, err := json.Marshal(gallery)
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}
+
+// ParamsToJSON serializes product params for storage.
+func ParamsToJSON(params []types.ParamItem) string {
+	if len(params) == 0 {
+		return ""
+	}
+	b, err := json.Marshal(params)
+	if err != nil {
+		return ""
+	}
+	return string(b)
+}
+
+// SpecsToJSON serializes product specs for storage.
+func SpecsToJSON(specs []types.SpecGroup) string {
+	if len(specs) == 0 {
+		return ""
+	}
+	b, err := json.Marshal(specs)
 	if err != nil {
 		return ""
 	}

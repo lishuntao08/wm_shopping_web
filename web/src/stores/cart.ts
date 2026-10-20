@@ -37,8 +37,8 @@ export const useCartStore = defineStore('cart', () => {
     }
   }
 
-  async function add(product: Product, qty = 1) {
-    await addToCart(product.id, qty)
+  async function add(product: Product, qty = 1, spec?: string) {
+    await addToCart(product.id, qty, spec)
     await fetch()
   }
 

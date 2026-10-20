@@ -64,6 +64,21 @@ func (l *UpdateProductLogic) UpdateProduct(req *types.UpdateProductRequest) (res
 	if req.Gallery != nil {
 		p.Gallery = sql.NullString{String: converter.GalleryToJSON(req.Gallery), Valid: len(req.Gallery) > 0}
 	}
+	if req.Video != "" {
+		p.Video = req.Video
+	}
+	if req.Params != nil {
+		p.Params = sql.NullString{String: converter.ParamsToJSON(req.Params), Valid: len(req.Params) > 0}
+	}
+	if req.Specs != nil {
+		p.Specs = sql.NullString{String: converter.SpecsToJSON(req.Specs), Valid: len(req.Specs) > 0}
+	}
+	if req.DetailImages != nil {
+		p.DetailImages = sql.NullString{String: converter.GalleryToJSON(req.DetailImages), Valid: len(req.DetailImages) > 0}
+	}
+	if req.DetailText != "" {
+		p.DetailText = sql.NullString{String: req.DetailText, Valid: true}
+	}
 	if req.Stock != 0 {
 		p.Stock = req.Stock
 	}

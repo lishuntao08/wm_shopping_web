@@ -8,6 +8,21 @@ export interface Category {
   sort: number
 }
 
+export interface ParamItem {
+  key: string
+  value: string
+}
+
+export interface SpecOption {
+  label: string
+  price?: number
+}
+
+export interface SpecGroup {
+  name: string
+  options: SpecOption[]
+}
+
 export interface Product {
   id: number
   categoryId: number
@@ -18,6 +33,10 @@ export interface Product {
   currency: string
   image: string
   gallery: string[]
+  video: string
+  params: ParamItem[]
+  specs: SpecGroup[]
+  detailImages: string[]
   stock: number
   featured: boolean
   createdAt: string
@@ -72,6 +91,11 @@ export interface CreateProductRequest {
   currency?: string
   image?: string
   gallery?: string[]
+  video?: string
+  params?: ParamItem[]
+  specs?: SpecGroup[]
+  detailImages?: string[]
+  detailText?: string
   stock?: number
   featured?: boolean
 }
@@ -85,6 +109,11 @@ export interface UpdateProductRequest {
   currency?: string
   image?: string
   gallery?: string[]
+  video?: string
+  params?: ParamItem[]
+  specs?: SpecGroup[]
+  detailImages?: string[]
+  detailText?: string
   stock?: number
   featured?: boolean
 }

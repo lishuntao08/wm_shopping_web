@@ -1,0 +1,33 @@
+{
+  "base_url": "http://127.0.0.1:8889",
+  "global": {
+    "concurrency": 100,
+    "duration": 10,
+    "method": "GET",
+    "cooldown": 4,
+    "timeout": 10,
+    "warmup": 2
+  },
+  "cases": [
+    {
+      "name": "首页 home",
+      "path": "/api/home"
+    },
+    {
+      "name": "分类列表 categories",
+      "path": "/api/categories"
+    },
+    {
+      "name": "商品列表 products",
+      "path": "/api/products"
+    },
+    {
+      "name": "商品搜索 products?keyword=mug",
+      "path": "/api/products?keyword=mug"
+    },
+    {
+      "name": "商品详情 product/1",
+      "path": "/api/products/1"
+    }
+  ]
+}
